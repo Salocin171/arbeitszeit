@@ -258,5 +258,13 @@ html.hc .card, html.hc .tabs, html.hc .seg button { border-width: var(--bw); }
 .hint { padding: .6rem 1rem; font-size: .9rem; }
 .line.wrap { flex-wrap: wrap; column-gap: 1rem; }
 .line.wrap .num { margin: 0; }
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin-top: .7rem; }
+.pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: .6rem; margin-top: .7rem; }
 .pair .secondary { margin-top: 0; }
+
+/* Zwei Zahlenfelder nebeneinander, Beschriftung darüber (Einstellungen → Jahr) */
+.stack { display: flex; flex-direction: column; gap: .3rem; font-size: .9rem; color: var(--muted); min-width: 0; }
+.unit { display: flex; align-items: center; gap: .4rem; color: var(--text); font-size: 1rem; }
+.unit input {
+  flex: 1; min-width: 0; min-height: 48px; font-size: max(16px, 1.1rem); font-weight: 700; text-align: right;
+  border: var(--bw) solid var(--line); border-radius: 12px; background: var(--glass-inner); padding: 0 .6rem;
+}

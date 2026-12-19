@@ -22,7 +22,8 @@ export function isCounted(y, m, now = new Date()) {
 }
 
 const counted = (y, now) => ALL.filter(m => isCounted(y, m, now));
-export const saldo = (y, now) => counted(y, now).reduce((s, m) => s + haben(y, m) - soll(y, m), 0);
+/** Saldo = Übertrag aus dem Vorjahr + (Haben − Soll) aller gezählten Monate. */
+export const saldo = (y, now) => counted(y, now).reduce((s, m) => s + haben(y, m) - soll(y, m), y.carryOver ?? 0);
 export const lastCountedMonth = (y, now) => counted(y, now).pop();
 export const runningMonth = (y, now) => ALL.find(m => entriesIn(y, m).length && !isCounted(y, m, now));
 export const totalHaben = y => y.entries.reduce((s, e) => s + e.hours, 0);
@@ -43,7 +44,7 @@ export const fmtSigned = v => (Math.abs(v) < EPS ? '0' : (v > 0 ? '+' : '\u2212'
 
 /** "7,5" oder "7.5" → 7.5; leer oder ungültig → null. */
 export function parse(text) {
-  const s = String(text ?? '').trim().replace(',', '.');
+  const s = String(text ?? '').trim().replace(',', '.').replace('\u2212', '-');
   if (!s) return null;
   const n = Number(s);
   return Number.isFinite(n) ? n : null;
@@ -66,6 +67,7 @@ export const emptyYear = (year, base) => ({
   year,
   monthlySoll: base ? [...base.monthlySoll] : Array(12).fill(0),
   yearlyTarget: base ? base.yearlyTarget : 0,
+  carryOver: base ? Math.round(saldo(base) * 100) / 100 : 0, // Saldo des Vorjahres wird Übertrag
   entries: [],
 });
 
@@ -83,11 +85,14 @@ export function normalize(data) {
       if (!Array.isArray(y.monthlySoll) || y.monthlySoll.length !== 12 || !y.monthlySoll.every(num))
         throw new Error(`Soll-Stunden für ${y.year} sind ungültig.`);
       if (!num(y.yearlyTarget)) throw new Error(`Jahressoll für ${y.year} ist ungültig.`);
+      const carryOver = y.carryOver ?? 0;
+      if (typeof carryOver !== 'number' || !(Math.abs(carryOver) <= 1000)) throw new Error(`Übertrag für ${y.year} ist ungültig.`);
       if (!Array.isArray(y.entries)) throw new Error(`Einträge für ${y.year} fehlen.`);
       return {
         year: y.year,
         monthlySoll: [...y.monthlySoll],
         yearlyTarget: y.yearlyTarget,
+        carryOver,
         entries: y.entries.map(e => {
           const ok = typeof e?.date === 'string' && /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(e.date)
             && e.date.startsWith(`${y.year}-`) && num(e.hours);

@@ -58,13 +58,15 @@ function home() {
   const y = year(), t = today(), s = C.saldo(y), last = C.lastCountedMonth(y), run = C.runningMonth(y), tone = C.tone(s);
 
   let saldo = '<h2>Mein Saldo</h2>';
-  if (last) {
+  const carry = y.carryOver ?? 0;
+  if (last || carry) {
     const amount = C.fmt(Math.abs(s));
+    const basis = [last && `Bis Ende ${C.MONTHS[last - 1]}`, carry && `mit Übertrag ${C.fmtSigned(carry)}`].filter(Boolean).join(', ');
     saldo += `<div class="line wrap"><p class="status ${tone}">${arrow(s)} ${C.statusText(s)}</p>
       <p class="num ${tone}">${C.fmtSigned(s)} Std.</p></div>
       <p>${!tone ? 'Du hast genau so viel gearbeitet, wie nötig war.'
         : `Du hast ${amount} Stunden ${s > 0 ? 'mehr' : 'weniger'} gearbeitet als nötig.`}</p>
-      <p class="muted">Berechnet bis einschließlich ${C.MONTHS[last - 1]}</p>`;
+      <p class="muted small">${basis}</p>`;
   } else {
     saldo += `<p class="status">Noch keine Monate eingetragen</p>
       <p>Sobald du Stunden einträgst, siehst du hier, ob du im Plus oder im Minus bist.</p>`;
@@ -156,14 +158,17 @@ function monthDetail(m) {
 
 function settings() {
   const y = year(), on = k => (document.documentElement.classList.contains(k) ? 'checked' : '');
-  return card(`<h2>Jahr</h2>
-      <label class="field">Jahressoll ${y.year} <input type="text" inputmode="decimal" data-field="target" value="${C.fmt(y.yearlyTarget)}"> Std.</label>
+  return card(`<h2>Jahr ${y.year}</h2>
+      <div class="pair">
+        <label class="stack">Jahressoll<span class="unit"><input type="text" inputmode="decimal" data-field="target" value="${C.fmt(y.yearlyTarget)}"> Std.</span></label>
+        <label class="stack">Übertrag aus ${y.year - 1}<span class="unit"><input type="text" data-field="carry" value="${C.fmt(y.carryOver ?? 0)}" autocomplete="off"> Std.</span></label>
+      </div>
       <button class="secondary" data-act="newyear">Neues Jahr starten</button>`)
     + card(`<h2>Anzeige</h2>
       <label class="switch">Große Schrift <input type="checkbox" role="switch" data-field="large" ${on('large')}></label>
       <label class="switch">Hoher Kontrast <input type="checkbox" role="switch" data-field="hc" ${on('hc')}></label>`)
     + card(`<h2>Datensicherung</h2>
-      <p>Speichere ab und zu deine Stunden als Datei, zum Beispiel in der Dateien-App.</p>
+      <p>Speichere ab und zu eine Sicherung.</p>
       <div class="pair"><button class="secondary" data-act="export">Speichern</button>
       <label class="secondary button">Einlesen<input type="file" data-field="import" class="vh"></label></div>`);
 }
@@ -319,8 +324,9 @@ const actions = {
   },
   newyear: () => {
     const last = data.years.at(-1), next = last.year + 1;
-    if (!confirm(`Neues Jahr ${next} starten?\n\nEs wird ein neues, leeres Jahr angelegt. Die Soll-Stunden werden vom letzten Jahr übernommen. Alle bisherigen Jahre bleiben erhalten.`)) return;
-    data.years.push(C.emptyYear(next, last));
+    const fresh = C.emptyYear(next, last);
+    if (!confirm(`Neues Jahr ${next} starten?\n\nDie Soll-Stunden werden von ${last.year} übernommen. Dein Saldo von ${last.year} (${C.fmtSigned(fresh.carryOver)} Std.) wird als Übertrag mitgenommen. Beides kannst du danach in den Einstellungen ändern.\n\nAlle bisherigen Jahre bleiben erhalten.`)) return;
+    data.years.push(fresh);
     ui.year = next;
     save(); render();
   },
@@ -347,7 +353,12 @@ document.addEventListener('change', edInput); // manche iOS-Datumsauswahlen meld
 
 document.addEventListener('change', e => {
   const el = e.target, f = el.dataset.field;
-  if (f === 'soll' || f === 'target') {
+  if (f === 'carry') {
+    const v = C.parse(el.value); // Minus erlaubt: Minusstunden aus dem Vorjahr
+    if (v === null || Math.abs(v) > 1000) alert('Bitte eine Zahl eingeben, zum Beispiel 23,25 oder -5');
+    else { year().carryOver = v; save(); }
+    render();
+  } else if (f === 'soll' || f === 'target') {
     const v = C.parse(el.value);
     if (v === null || v < 0 || v > 5000) alert('Bitte eine Zahl eingeben, zum Beispiel 7,5');
     else {
